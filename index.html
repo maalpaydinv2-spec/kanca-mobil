@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Kanca">
+<meta name="theme-color" content="#0d0f1c"><meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
+<title>Kanca</title>
+<style>
+:root{--bg:#0d0f1c;--p:#151830;--p2:#1c2040;--l:#2a2f55;--t:#eef0ff;--m:#8d93bd;--a:#ff3d81;--a2:#7c5cff;--g:#3ddc97;--w:#ffb547;--b:#ff5c6c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:rgba(13,15,28,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--l);display:flex;align-items:center;gap:10px}
+header img{width:30px;height:30px;border-radius:8px}header b{font-size:18px;flex:1}header small{color:var(--m);font-size:11.5px;text-align:right}
+main{padding:14px 14px calc(90px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(21,24,48,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--l);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;background:none;border:0;color:var(--m);font:inherit;font-size:12.5px;padding:10px 0;border-radius:10px}.tabs button.on{color:var(--t);background:linear-gradient(90deg,rgba(255,61,129,.18),rgba(124,92,255,.12))}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.k{background:var(--p);border:1px solid var(--l);border-radius:14px;padding:10px}.k .v{font-size:22px;font-weight:700}.k .l{color:var(--m);font-size:11.5px}
+h2{font-size:14px;color:var(--m);text-transform:uppercase;letter-spacing:.05em;margin:18px 2px 8px}
+.card{background:var(--p);border:1px solid var(--l);border-radius:14px;padding:12px;margin-bottom:10px}
+.acc{display:flex;justify-content:space-between;align-items:center;gap:8px}.acc .n{font-weight:600}.acc .c{color:var(--m);font-size:12px}
+.st{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:8px}.st b{display:block;font-size:17px}.st span{color:var(--m);font-size:11px}
+.row{display:flex;gap:10px;align-items:center;background:var(--p);border:1px solid var(--l);border-radius:12px;padding:8px;margin-bottom:8px;color:inherit;text-decoration:none}
+.row img,.row .ph{width:46px;height:72px;border-radius:8px;object-fit:cover;background:#000;flex:none;display:grid;place-items:center;color:var(--m);font-size:18px}
+.row .b{flex:1;min-width:0}.row .ti{font-size:13.5px;line-height:1.3;margin:2px 0}.row .s{font-size:11.5px;color:var(--a)}.row .w{font-size:12px;color:var(--m)}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--p2);color:var(--m);margin-right:4px}.ok{color:var(--g)}.err{color:var(--b)}
+.pl{font-size:12.5px;color:var(--m);border-top:1px solid var(--l);margin-top:8px;padding-top:6px}.pl a{display:flex;justify-content:space-between;gap:8px;color:var(--t);text-decoration:none;padding:3px 0}.pl a span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.empty,.msg{color:var(--m);text-align:center;padding:30px 10px}
+.day{color:var(--t);font-weight:600;font-size:13px;margin:14px 2px 6px}
+</style></head><body>
+<header><img src="icon-180.png" alt=""><b>Kanca</b><small id="upd">—</small></header>
+<main id="app"><div class="msg">Yükleniyor…</div></main>
+<nav class="tabs"><button data-t="ozet" class="on">Özet</button><button data-t="plan">Takvim</button><button data-t="yayin">Yayınlananlar</button></nav>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = (n) => n == null ? "—" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "B" : String(n);
+const PL = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok" };
+const fmt = (iso) => iso ? new Date(iso).toLocaleString("tr-TR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const ago = (iso) => { if (!iso) return ""; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "az önce" : m < 60 ? m + " dk önce" : m < 1440 ? Math.round(m / 60) + " sa önce" : Math.round(m / 1440) + " gün önce"; };
+let D = null, tab = "ozet";
+function keyFromUrl() {
+  const k = new URLSearchParams(location.hash.slice(1)).get("k");
+  if (k) localStorage.setItem("kk", k);
+  return k || localStorage.getItem("kk");
+}
+async function load() {
+  const k = keyFromUrl();
+  if (!k) { $("#app").innerHTML = '<div class="msg">Bu sayfayı Mac\'teki Kanca → Ayarlar → "Mac kapalıyken" bölümündeki adresle aç.</div>'; return; }
+  try {
+    const buf = new Uint8Array(await (await fetch("data.bin?t=" + Date.now(), { cache: "no-store" })).arrayBuffer());
+    const raw = Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - k.length % 4) % 4)), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, key, buf.slice(12));
+    D = JSON.parse(new TextDecoder().decode(pt)); render();
+  } catch (e) { $("#app").innerHTML = '<div class="msg">Veri açılamadı. Adres eksik ya da anahtar değişmiş olabilir.</div>'; }
+}
+function row(c, i) {
+  const posts = Object.entries(c.posts || {});
+  const link = posts.find(([, p]) => p.ok && p.url);
+  const st = posts.map(([k, p]) => `<span class="badge ${p.ok ? "ok" : "err"}">${PL[k] || k} ${p.ok ? "✓" : "✕"}</span>`).join("") || (c.platforms || []).map((p) => `<span class="badge">${PL[p] || p}</span>`).join("");
+  const err = posts.find(([, p]) => !p.ok && p.error);
+  return `<${link ? `a href="${esc(link[1].url)}" target="_blank"` : "div"} class="row">${c.thumb ? `<img src="${c.thumb}" alt="">` : '<div class="ph">🎬</div>'}
+    <div class="b"><div class="s">${esc(c.series)}</div><div class="ti">${esc(c.title)}</div><div class="w">${c.at ? "🕒 " + fmt(c.at) + (c.auto ? " · otomatik" : "") : ""}</div><div style="margin-top:4px">${st}</div>${err ? `<div class="w err">${esc(err[1].error)}</div>` : ""}</div></${link ? "a" : "div"}>`;
+}
+function render() {
+  $("#upd").innerHTML = "Son güncelleme<br>" + ago(D.updatedAt);
+  const A = D.accounts || [];
+  let h = "";
+  if (tab === "ozet") {
+    const f = A.reduce((s, a) => s + (a.followers || 0), 0), v = A.reduce((s, a) => s + (a.views || 0), 0);
+    h += `<div class="kpis"><div class="k"><div class="l">Takipçi</div><div class="v">${num(f)}</div></div><div class="k"><div class="l">Sırada</div><div class="v">${D.counts.upcoming}</div></div><div class="k"><div class="l">Yayınlanan</div><div class="v">${D.counts.published}</div></div></div>`;
+    if (D.errors?.length) h += `<h2>⚠️ Paylaşım hataları</h2>` + D.errors.map(row).join("");
+    const nx = D.upcoming?.[0];
+    if (nx) h += `<h2>Sıradaki paylaşım</h2>` + row(nx);
+    h += `<h2>Hesaplar</h2>` + (A.map((a) => `<div class="card"><div class="acc"><div><div class="n">${esc(a.handle)}</div><div class="c">${PL[a.platform] || a.platform} · ${esc(a.category || "")}</div></div><span class="badge ${a.status === "canli" ? "ok" : ""}">${a.status === "canli" ? "● canlı" : esc(a.status || "")}</span></div>
+      <div class="st"><div><b>${num(a.followers)}</b><span>takipçi</span></div><div><b>${num(a.postCount)}</b><span>gönderi</span></div><div><b>${a.engagement == null ? "—" : "%" + a.engagement}</b><span>etkileşim</span></div></div>
+      ${a.posts?.length ? `<div class="pl">${a.posts.slice(0, 4).map((p) => `<a href="${esc(p.url)}" target="_blank"><span>${esc(p.title || "Gönderi")}</span><span>👁 ${num(p.views)} · ♥ ${num(p.likes)}</span></a>`).join("")}</div>` : ""}</div>`).join("") || '<div class="empty">Hesap yok</div>');
+    h += `<h2>Üretim</h2><div class="card">${D.night.running ? "🟢 Gece üretimi çalışıyor" : D.night.paused ? "⏸ Üretim duraklatılmış" : D.night.enabled ? "🌙 Gece üretimi açık" : "Gece üretimi kapalı"}<div class="w" style="color:var(--m);font-size:12px;margin-top:4px">${(D.series || []).map((s) => `${esc(s.name)}: ${s.count}`).join(" · ")}</div></div>`;
+  } else if (tab === "plan") {
+    let last = "";
+    h += (D.upcoming || []).map((c) => { const d = c.at ? new Date(c.at).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" }) : "Tarihsiz"; const head = d !== last ? `<div class="day">${d}</div>` : ""; last = d; return head + row(c); }).join("") || '<div class="empty">Planlanmış paylaşım yok</div>';
+    if (D.counts.upcoming > (D.upcoming || []).length) h += `<div class="empty">+${D.counts.upcoming - D.upcoming.length} paylaşım daha</div>`;
+  } else {
+    h += (D.published || []).map(row).join("") || '<div class="empty">Henüz paylaşım yok</div>';
+  }
+  $("#app").innerHTML = h;
+}
+document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); D && render(); scrollTo(0, 0); });
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && load());
+load(); setInterval(load, 5 * 60 * 1000);
+</script></body></html>
